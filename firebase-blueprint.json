@@ -1,0 +1,394 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile storing verified sign-in identity for Snackergy checkout.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth user ID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Customer display name."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified Gmail/Google email address if signed in with Google."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Verified phone number in E.164 or 10-digit Indian format."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "phone"],
+          "description": "Primary authentication provider used at checkout."
+        },
+        "savedShipping": {
+          "type": "object",
+          "description": "Saved customer delivery details (fullName, phone, address, city, pinCode) registered for returning checkout."
+        },
+        "isBlocked": {
+          "type": "boolean",
+          "description": "Admin-managed flag that blocks the customer from placing new orders or modifying their profile."
+        },
+        "blockedReason": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional admin note explaining why the customer account was blocked."
+        },
+        "blockedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the customer was blocked by the store admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "authProvider", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Verified customer order placed through Snackergy checkout.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^SNK-[0-9]{4,8}$",
+          "description": "Human-readable order identifier matching the document ID."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID from Firebase Auth."
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional customer email captured from Google sign-in."
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 20,
+          "description": "Customer delivery phone number."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed - Preparing Shipment", "Confirmed — Preparing Shipment", "Packed & Dispatched", "Delivered"],
+          "description": "Order fulfillment lifecycle status."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["upi-card", "cod"],
+          "description": "Chosen checkout payment method."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["paid", "cod_pending"],
+          "description": "Payment capture status."
+        },
+        "paymentGateway": {
+          "type": "string",
+          "enum": ["sandbox", "razorpay", "cod"],
+          "description": "Payment gateway used to authorize the order."
+        },
+        "paymentMode": {
+          "type": "string",
+          "enum": ["test", "live"],
+          "description": "Whether payment was processed in sandbox/test mode or live mode."
+        },
+        "paymentTransactionId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Gateway transaction or reference ID."
+        },
+        "paymentInstrument": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Masked payment instrument label (e.g., UPI or Visa last 4 digits)."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of purchased bar or B2B bulk line items (1 to 100 items, qty 1 to 500 per item)."
+        },
+        "shipments": {
+          "type": "array",
+          "description": "Optional per-warehouse split shipments (1 to 10) with shipmentId, warehouse PIN/city, ETA, status, and item summaries."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Subtotal in INR before discount and shipping."
+        },
+        "discount": {
+          "type": "number",
+          "description": "Promo code discount in INR."
+        },
+        "promoCode": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Applied promo code or empty string."
+        },
+        "shippingFee": {
+          "type": "number",
+          "description": "Shipping fee in INR."
+        },
+        "total": {
+          "type": "number",
+          "description": "Final total payable in INR (minimum ₹20,000 required for B2B bulk orders; up to ₹50,00,000)."
+        },
+        "shipping": {
+          "type": "object",
+          "description": "Validated Indian delivery address details."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of order creation."
+        }
+      },
+      "required": [
+        "orderId",
+        "userId",
+        "customerPhone",
+        "status",
+        "paymentMethod",
+        "items",
+        "subtotal",
+        "discount",
+        "promoCode",
+        "shippingFee",
+        "total",
+        "shipping",
+        "createdAt"
+      ]
+    },
+    "OrderTracking": {
+      "title": "OrderTracking",
+      "description": "Public zero-PII shipment status projection keyed by SNK order ID for cross-device order tracking.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^SNK-[0-9]{4,8}$",
+          "description": "Order identifier matching the document ID."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed - Preparing Shipment", "Confirmed — Preparing Shipment", "Packed & Dispatched", "Delivered"],
+          "description": "Current shipment lifecycle stage."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Destination city (no street address or personal info)."
+        },
+        "pinCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$",
+          "description": "6-digit Indian PIN code."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total number of item units in the order."
+        },
+        "itemsSummary": {
+          "type": "array",
+          "description": "Bounded summary list of item names and quantities (1 to 100 strings)."
+        },
+        "shipments": {
+          "type": "array",
+          "description": "Optional per-warehouse split shipments (zero-PII) for live shipment-by-shipment tracking."
+        },
+        "total": {
+          "type": "number",
+          "description": "Order total in INR."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["upi-card", "cod"],
+          "description": "Payment mode used."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "status",
+        "city",
+        "pinCode",
+        "itemCount",
+        "itemsSummary",
+        "total",
+        "paymentMethod",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminSecuritySetting": {
+      "title": "AdminSecuritySetting",
+      "description": "Admin console PIN hash stored strictly for the verified store owner.",
+      "type": "object",
+      "properties": {
+        "pinHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of the 4-digit admin PIN."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last PIN update."
+        }
+      },
+      "required": ["pinHash", "updatedAt"]
+    },
+    "PaymentGatewaySetting": {
+      "title": "PaymentGatewaySetting",
+      "description": "Publicly readable, non-secret checkout payment gateway mode and rail toggles writable strictly by the verified store admin.",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["sandbox", "razorpay"],
+          "description": "Active online checkout gateway provider."
+        },
+        "onlineEnabled": { "type": "boolean" },
+        "codEnabled": { "type": "boolean" },
+        "upiEnabled": { "type": "boolean" },
+        "cardEnabled": { "type": "boolean" },
+        "netbankingEnabled": { "type": "boolean" },
+        "walletEnabled": { "type": "boolean" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["provider", "onlineEnabled", "codEnabled", "upiEnabled", "cardEnabled", "netbankingEnabled", "walletEnabled", "updatedAt"]
+    },
+    "WarehouseSetting": {
+      "title": "WarehouseSetting",
+      "description": "Publicly readable list of active Snackergy warehouse (WH) PIN codes and per-WH item inventory managed strictly by the verified store admin.",
+      "type": "object",
+      "properties": {
+        "warehouses": {
+          "type": "array",
+          "description": "Bounded list (1 to 20) of warehouse hubs with id, name, city, 6-digit pinCode, cutoffHour, active flag, and optional per-product inventory map."
+        },
+        "crossWhFallback": {
+          "type": "boolean",
+          "description": "When true (default), routes out-of-stock items to the next-nearest active warehouse that has stock."
+        },
+        "routingMode": {
+          "type": "string",
+          "enum": ["auto-fallback", "strict-nearest"],
+          "description": "Explicit warehouse routing policy selected by the store admin."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["warehouses", "updatedAt"]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Storefront product catalog item (price override or admin-created item).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "shortName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["premium-400g", "premium-900g", "bogo-combos", "chaska-bulk", "protein-bars", "energy-bars", "bundles", "subscription"] },
+        "categoryLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tagline": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 600 },
+        "longDescription": { "type": "string", "maxLength": 1200 },
+        "price": { "type": "number" },
+        "originalPrice": { "type": "number" },
+        "stock": { "type": "integer" },
+        "packOptions": { "type": "array" },
+        "nutrition": { "type": "object" },
+        "isHidden": { "type": "boolean" },
+        "isCustom": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "shortName", "category", "categoryLabel", "price", "originalPrice", "stock", "packOptions", "nutrition", "updatedAt"]
+    },
+    "PromoOffer": {
+      "title": "PromoOffer",
+      "description": "Storefront discount promo code configurable by the store admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "discountPercent": { "type": "number" },
+        "minOrder": { "type": "number" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "discountPercent", "minOrder", "label", "active", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile documents keyed by Firebase Auth UID. Strictly restricted to owner and verified store admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer order documents keyed by SNK-XXXX order ID. Owner-scoped for customers; full list and status updates for verified store admin."
+    },
+    "/orderTracking/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderTracking" },
+      "description": "Zero-PII shipment tracking documents keyed by SNK-XXXX order ID. Single-document get allowed by valid ID; list strictly forbidden; writes atomic with order creation or admin status updates."
+    },
+    "/adminSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdminSecuritySetting" },
+      "description": "Store admin PIN configuration strictly restricted to the verified admin email."
+    },
+    "/catalog/{productId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Publicly readable catalog products editable exclusively by the verified store admin."
+    },
+    "/promos/{promoCode}": {
+      "schema": { "$ref": "#/entities/PromoOffer" },
+      "description": "Publicly readable promotional discount codes editable exclusively by the verified store admin."
+    }
+  }
+}
